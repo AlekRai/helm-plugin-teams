@@ -1,0 +1,20 @@
+[package]
+name = "teams"
+version = "0.1.0"
+description = "Helm plugin: Microsoft Teams chats, activity and followed threads"
+license = "GPL-3.0-only"
+edition = "2024"
+
+[[bin]]
+name = "helm-teams"
+path = "src/main.rs"
+
+[dependencies]
+helm-web = { path = "../../sdk/helm-web" }
+windows = { version = "0.62.2", features = ["Win32_System_SystemInformation"] }
+
+# Built on its own inside helm-taskbar\plugins\<id>, not as part of the taskbar workspace.
+[workspace]
+
+[profile.release]
+strip = true

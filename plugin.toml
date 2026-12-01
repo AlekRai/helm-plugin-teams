@@ -1,0 +1,57 @@
+id = "teams"
+command = "helm-teams.exe"
+name = "Teams"
+version = "0.1.0"
+description = "Microsoft Teams: unread chats and followed threads, chats in the popup panel, and Teams meeting links from other plugins (command teams.join)."
+instances = "single"
+default_group = "work"
+
+[[default_instance]]
+id = "teams"
+name = "Teams"
+settings = { url = "https://teams.cloud.microsoft/" }
+
+[[settings]]
+title = "Teams"
+
+[[settings.fields]]
+key = "activity"
+label = "Count the Activity badge"
+help = "Count Activity (mentions, reactions, replies) as well as Chat."
+type = "toggle"
+default = true
+
+[[settings.fields]]
+key = "threads"
+label = "List followed threads"
+help = "While hidden, the page rests on Followed threads so their unread replies are listed."
+type = "toggle"
+default = true
+
+[[settings.fields]]
+key = "available"
+label = "Hold the Available status"
+help = "No idle detection on the schedule days between these hours (always while clocked in)."
+type = "toggle"
+default = true
+
+[[settings.fields]]
+key = "avail_start"
+label = "Hold Available from / to"
+type = "hour_range"
+end_key = "avail_end"
+default = 6
+end_default = 15
+
+[[instance_fields]]
+key = "url"
+label = "Address"
+type = "url"
+default = "https://teams.cloud.microsoft/"
+
+[[instance_fields]]
+key = "profile"
+label = "Browser profile"
+help = "Instances that share a profile share their logins."
+type = "text"
+default = "main"
