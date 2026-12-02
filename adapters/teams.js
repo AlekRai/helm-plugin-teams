@@ -1,3 +1,29 @@
+// Microphone choice: "" = system default, "none" = no microphone, otherwise a device-name substring.
+(function () {
+  var md = navigator.mediaDevices;
+  if (!md || !md.getUserMedia) return;
+  var orig = md.getUserMedia.bind(md);
+  md.getUserMedia = async function (c) {
+    var mic = String(window.__rt.opt('mic', '') || '').trim();
+    if (!c || !c.audio || !mic) return orig(c);
+    if (mic.toLowerCase() === 'none') {
+      if (!c.video) throw new DOMException('Microphone disabled', 'NotAllowedError');
+      c = Object.assign({}, c, { audio: false });
+      return orig(c);
+    }
+    try {
+      var devs = await md.enumerateDevices();
+      var d = devs.filter(function (x) { return x.kind === 'audioinput' && x.deviceId && x.label.toLowerCase().indexOf(mic.toLowerCase()) >= 0; })[0];
+      if (d) {
+        var a = c.audio === true ? {} : Object.assign({}, c.audio);
+        a.deviceId = { exact: d.deviceId };
+        c = Object.assign({}, c, { audio: a });
+      }
+    } catch (e) { }
+    return orig(c);
+  };
+})();
+
 // Unread count = the Activity and Chat badges in the app bar (summed). Meeting = own presence "In a call".
 if (window.top === window && location.hostname === 'teams.microsoft.com') {
   location.replace(location.href.replace('teams.microsoft.com', 'teams.cloud.microsoft'));
@@ -6,14 +32,26 @@ if (window.top === window) {
   window.__rt.watchSignin();
   setInterval(function () {
     var bar = document.querySelector('[data-tid="app-bar-wrapper"]');
-    if (!bar) return;
     var total = 0;
-    bar.querySelectorAll('*').forEach(function (e) {
-      if (e.children.length || !/^\d+\+?$/.test(e.textContent.trim())) return;
-      var near = Array.from(e.parentElement.parentElement.children).concat(Array.from(e.parentElement.children));
-      var rail = near.some(function (s) { return (window.__rt.opt('activity', true) ? /^(Activity|Chat) \(/ : /^Chat \(/).test(s.getAttribute('aria-label') || ''); });
-      if (rail) total += parseInt(e.textContent, 10);
-    });
+    var withActivity = window.__rt.opt('activity', true);
+    var railRe = withActivity ? /^(Activity|Chat)\b/i : /^Chat\b/i;
+    if (bar) {
+      bar.querySelectorAll('*').forEach(function (e) {
+        if (e.children.length || !/^\d+\+?$/.test(e.textContent.trim())) return;
+        var p = e.parentElement, hit = false;
+        // Walk up a few levels: the badge may sit deeper than the labelled rail button.
+        for (var i = 0; p && p !== bar && i < 4 && !hit; i++, p = p.parentElement) {
+          hit = [p].concat(Array.from(p.children)).some(function (s) { return railRe.test((s.getAttribute('aria-label') || '').trim()); });
+        }
+        if (hit) total += parseInt(e.textContent, 10);
+      });
+    }
+    // Fallback: Teams puts the unread count in the tab title, "(3) Chat | Microsoft Teams".
+    if (!total && withActivity) {
+      var m = /^\((\d+)\)/.exec(document.title);
+      if (m) total = parseInt(m[1], 10);
+    }
+    if (!bar && !total) return;
     // Own presence flips to "In a call" while joined to a call or meeting.
     var me = document.querySelector('[data-tid="me-control-avatar-trigger"]');
     var meeting = !!me && /status In a call/i.test(me.getAttribute('aria-label') || '');
@@ -153,8 +191,13 @@ if (window.top === window) {
   window.__loadMails = loadMails;
   window.__rt.poll(loadMails);
   // While the window is hidden the page rests on Followed threads, so its unread threads stay listed.
+  // __shown lags behind the real visibility, so also back off while the user is interacting.
+  var lastInput = 0;
+  ['pointerdown', 'pointermove', 'keydown', 'wheel'].forEach(function (t) {
+    document.addEventListener(t, function () { lastInput = Date.now(); }, true);
+  });
   setInterval(function () {
-    if (window.__shown || !window.__rt.opt('threads', true) || !chatRows().length) return;
+    if (window.__shown || Date.now() - lastInput < 60000 || document.hasFocus() || !window.__rt.opt('threads', true) || !chatRows().length) return;
     var s = document.querySelector('[data-testid="slice-list-item-slice-activities-replies"]');
     if (s && !document.querySelector('[data-testid="message-slice-list-vl2-viewport"]')) s.click();
   }, 4000);

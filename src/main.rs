@@ -30,9 +30,62 @@ fn opt_u32(cfg: &Map<String, Value>, key: &str, default: u32) -> u32 {
     cfg.get(key).and_then(Value::as_u64).map(|v| v as u32).unwrap_or(default)
 }
 
+fn publish_schema() {
+    use helm_web::sdk::{Field, FieldKind, Section, SettingsSchema, json};
+    let f = |key: &str, label: &str, help: &str, default: Value, kind: FieldKind| Field {
+        key: key.into(),
+        label: label.into(),
+        help: help.into(),
+        default,
+        kind,
+    };
+    let schema = SettingsSchema {
+        sections: vec![Section {
+            title: "Teams".into(),
+            fields: vec![
+                f("activity", "Count the Activity badge", "Count Activity (mentions, reactions, replies) as well as Chat.", json!(true), FieldKind::Toggle),
+                f("threads", "List followed threads", "While hidden, the page rests on Followed threads so their unread replies are listed.", json!(true), FieldKind::Toggle),
+                f(
+                    "available",
+                    "Hold the Available status",
+                    "No idle detection on the schedule days between these hours (always while clocked in).",
+                    json!(true),
+                    FieldKind::Toggle,
+                ),
+                f(
+                    "avail_start",
+                    "Hold Available from / to",
+                    "",
+                    json!(6),
+                    FieldKind::HourRange { end_key: "avail_end".into(), end_default: json!(15) },
+                ),
+            ],
+        }],
+        instance_fields: vec![
+            f("url", "Address", "", json!("https://teams.cloud.microsoft/"), FieldKind::Url { placeholder: String::new() }),
+            f(
+                "profile",
+                "Browser profile",
+                "Instances that share a profile share their logins.",
+                json!("main"),
+                FieldKind::Text { placeholder: String::new() },
+            ),
+            helm_web::mic_field(),
+        ],
+    };
+    host().settings_schema(schema);
+}
+
 impl WebAdapter for Teams {
-    fn script(&self, _: &InstanceInfo) -> String {
-        include_str!("../adapters/teams.js").into()
+    fn started(&self, _: &InstanceInfo) {
+        publish_schema();
+    }
+    fn config_changed(&self) {
+        publish_schema();
+    }
+    fn script(&self, inst: &InstanceInfo) -> String {
+        let mic = inst.settings.get("mic").and_then(Value::as_str).unwrap_or("");
+        format!("window.__opts.mic = {};\n{}", Value::from(mic), include_str!("../adapters/teams.js"))
     }
     fn opts(&self) -> Map<String, Value> {
         let h = host();

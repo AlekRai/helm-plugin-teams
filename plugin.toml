@@ -50,6 +50,13 @@ type = "url"
 default = "https://teams.cloud.microsoft/"
 
 [[instance_fields]]
+key = "mic"
+label = "Microphone"
+help = "Part of the microphone's name (e.g. Headset). Empty uses the system default; \"none\" disables the microphone. Applies to new calls."
+type = "text"
+default = ""
+
+[[instance_fields]]
 key = "profile"
 label = "Browser profile"
 help = "Instances that share a profile share their logins."
